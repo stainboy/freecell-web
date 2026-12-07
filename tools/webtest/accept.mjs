@@ -3,7 +3,7 @@
 // 判据尽量选“错了就一定不成立”的：读原程序内存里的牌面数组、读页面上的文字，而不是只看截图像不像。
 import { launch, sleep } from './cdp.mjs';
 import { Game } from './game.mjs';
-import { referenceDeal, solve, deadEnd, cardsLeft, cardName, moves } from './solver.mjs';
+import { referenceDeal, solve, deadEnd, oneMoveLeft, cardsLeft, cardName, moves } from './solver.mjs';
 
 const [web, shots] = process.argv.slice(2);
 const page = await launch(web), g = Game(page);
@@ -107,6 +107,15 @@ try {
   await g.press(5); o = await g.waitOverlay();
   check('选项对话框：三个复选框，初值来自原程序', o.title === '空当接龙选项' && same(o.checks, ['移牌违规时显示信息=true', '快速玩法 (无动画)=false', '双击鼠标将牌移到空白框=true']), o.checks.join('；'));
   await shot('08-选项对话框'); await g.clickButton('取消'); await g.waitNoOverlay();
+  // 改一个选项并确认它生效：关掉“移牌违规时显示信息”后，非法移动不再弹消息框
+  await g.press(5); await g.waitOverlay(); await g.clickButton('移牌违规时显示信息'); await g.clickButton('确定'); await g.waitNoOverlay(); await g.idle();
+  await g.click(G.COL_X(0), G.colY(7)); await g.idle(); await g.click(G.COL_X(1), G.colY(7)); await sleep(500); await g.idle();
+  check('选项生效：关掉“移牌违规时显示信息”后非法移动不弹框', (await g.overlay()) === null && (await g.state()).cols[0].length === 7);
+  await g.press(5); o = await g.waitOverlay();
+  check('选项被原程序记住（再次打开时是未勾选）', o.checks[0] === '移牌违规时显示信息=false', o.checks.join('；'));
+  await g.clickButton('移牌违规时显示信息'); await g.clickButton('确定'); await g.waitNoOverlay(); await g.idle();
+  // 换一局干净的牌（顺带清掉可能残留的选中状态）。必须换局号：原程序对“同一个局号连着输”只记一次负（见实验 13）
+  await g.selectGame(2); check('发牌：#2 与公开算法一致', same((await g.state()).cols, referenceDeal(2)));
   await g.press(4); o = await g.waitOverlay();
   check('战况对话框（文字由原程序用 wsprintfW 拼出）', o.title === '空当接龙战况' && /本局/.test(o.text) && /连续/.test(o.text), o.text.replace(/\s+/g, ' '));
   await shot('09-战况对话框'); await g.clickButton('确定'); await g.waitNoOverlay();
@@ -114,11 +123,16 @@ try {
   // ---------- 判负：走到无路可走 ----------
   // 注意：前面每次“选局”放弃一局进行中的牌，原程序都记一负——所以这里比较的是前后差值
   const sA = await stats(); s = await g.state();
-  let r = await playUntil((st) => deadEnd(st), '判负');
+  // 先走到“只剩一种走法”：原程序这时让标题栏闪 4 下（每 400 毫秒 FlashWindow(TRUE) 一次，最后 FlashWindow(FALSE)）
+  let r = await playUntil((st) => (moves(st).length === 1 ? [] : oneMoveLeft(st)), '只剩一步');
+  const f0 = await page.eval('FC.flashes || 0'); await sleep(450);
+  const lit = await page.eval(`document.getElementById('titlebar').classList.contains('flash')`); await page.shot(`${shots}/10a-只剩一步时标题栏闪烁.png`);
+  await sleep(1900); const f1 = await page.eval('FC.flashes || 0'), unlit = !(await page.eval(`document.getElementById('titlebar').classList.contains('flash')`));
+  check('只剩一种走法时标题栏闪烁（FlashWindow 4 次翻转 + 1 次复位），闪完恢复', f1 >= 5 && unlit, `走了 ${r.steps} 步；FlashWindow 调用 ${f1} 次；中途高亮=${lit}；结束后复原=${unlit}`);
+  r = await playUntil((st) => deadEnd(st), '判负');
   check('判负：走到无路可走时原程序弹出“游戏结束”', r.overlay && r.overlay.kind === 'dialog' && r.overlay.title === '游戏结束' && /走投无路/.test(r.overlay.text), r.overlay ? `${r.steps} 步后：${r.overlay.title}｜${r.overlay.text}｜按钮 ${r.overlay.buttons.join('/')}｜${r.overlay.checks.join(' ')}` : '没有对话框');
   s = await g.state(); check('判负时求解器也认为无路可走', moves(s).length === 0, '剩余 ' + cardsLeft(s) + ' 张');
   await shot('10-判负对话框');
-  check('FlashWindow 被调用过（只剩一步可走时原程序闪标题栏）', (await page.eval('FC.flashes || 0')) > 0, 'flashes=' + (await page.eval('FC.flashes || 0')));
   const loseDlg = r.overlay;
   if (loseDlg) { await g.clickButton(loseDlg.buttons.includes('否') ? '否' : loseDlg.buttons[loseDlg.buttons.length - 1]); await sleep(300); await g.idle(); }
   const sB = await stats(); check('战况：判负后多记 1 负', sB.totalLoss === sA.totalLoss + 1 && sB.totalWin === sA.totalWin, `${sA.text} => ${sB.text}`);

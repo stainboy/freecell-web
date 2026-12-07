@@ -82,6 +82,9 @@ export function solve(start, { limit = 300000 } = {}) {
 // 找一条走到“无路可走”的路（验收“判负”用）：偏好往空当里塞牌
 export const deadEnd = (s, opt) => search(s, (x) => cardsLeft(x) > 0 && moves(x).length === 0, { prefer: (a, b) => (a.to.t === 'free' ? 0 : 1) - (b.to.t === 'free' ? 0 : 1) || b.w - a.w, ...opt });
 
+// 找一条走到“恰好只剩一种走法”的路（验收标题栏闪烁用）
+export const oneMoveLeft = (s, opt) => search(s, (x) => moves(x).length === 1, { prefer: (a, b) => (a.to.t === 'free' ? 0 : 1) - (b.to.t === 'free' ? 0 : 1) || b.w - a.w, ...opt });
+
 // 公开的发牌算法（见 tools/dealcheck.py），供测试核对用
 export function referenceDeal(seed) {
   let state = seed >>> 0; const deck = [...Array(52).keys()], cols = [[], [], [], [], [], [], [], []]; let left = 52;

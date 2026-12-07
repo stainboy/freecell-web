@@ -11,7 +11,8 @@ export async function launch(webDir, { port = 8170, width = 900, height = 760 } 
   const dbg = port + 1000;
   const server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1', '--directory', resolve(webDir)], { stdio: 'ignore' });
   const profile = mkdtempSync(join(tmpdir(), 'fc-chrome-'));
-  const chrome = spawn('google-chrome', ['--headless=new', '--no-sandbox', '--mute-audio', `--window-size=${width},${height}`, '--disable-background-networking', '--disable-component-update',
+  const chrome = spawn(process.env.FC_CHROME || 'google-chrome', [      // 别的系统上用 FC_CHROME 指定 Chrome 的路径
+   '--headless=new', '--no-sandbox', '--mute-audio', `--window-size=${width},${height}`, '--disable-background-networking', '--disable-component-update',
     '--no-first-run', '--disable-sync', '--no-proxy-server', '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
     `--remote-debugging-port=${dbg}`, `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
   let target;
