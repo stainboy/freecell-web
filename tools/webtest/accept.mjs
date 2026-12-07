@@ -92,6 +92,9 @@ try {
   check('接龙：6♠ 接到 7♦ 上（列到列）', s.cols[7].slice(-2).map(cardName).join(' ') === '7♦ 6♠' && s.cols[0].length === 6, s.cols[7].map(cardName).join(' '));
   await g.clickMenu('撤销'); await sleep(50); await g.idle(); s = await g.state();
   check('撤销（点 HTML 菜单按钮）', s.cols[0].length === 7 && s.cols[7].length === 5);
+  await page.type('1'); await sleep(100); await g.idle(); await page.type('8'); await sleep(100); await g.idle(); s = await g.state();
+  check('键盘：按 1 再按 8，把第 1 列的 6♠ 接到第 8 列（原程序的 WM_CHAR 处理）', s.cols[7].slice(-1)[0] === 23 && s.cols[0].length === 6, s.cols[7].map(cardName).join(' '));
+  await g.press(10); await sleep(50); await g.idle();
   const [rx, ry] = await g.toPage(G.COL_X(0), 106 + 18 + 6);            // 第 1 列第 2 张（被压住的牌）
   const before = await page.eval(`document.getElementById('screen').toDataURL()`);
   await page.mouse('mouseMoved', rx, ry); await page.mouse('mousePressed', rx, ry, 'right'); await sleep(200); await g.idle();

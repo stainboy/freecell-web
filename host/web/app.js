@@ -278,9 +278,10 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.target instanceof HTMLButtonElement && (e.key === 'Enter' || e.key === ' ')) return;      // 菜单按钮上的回车/空格归按钮自己
-  const k = vk(e); if (!k) return;
+  const k = vk(e);
   if (/^F([1-9]|10)$/.test(e.code)) e.preventDefault();         // F3、F5 等在浏览器里另有用途：游戏里优先给游戏
-  FC.push(1, 0x100, k, 0);
+  if (k) FC.push(1, 0x100, k, 0);
+  // 可打印字符另发一条 WM_CHAR（Windows 里是 TranslateMessage 生成的）。原程序用数字键选列：1-8 是八列，0 是空当
   if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) FC.push(1, 0x102, e.key.charCodeAt(0), 0);
 });
 addEventListener('keyup', (e) => { if (FC.modal || FC.dlgs.length) return; const k = vk(e); if (k) FC.push(1, 0x101, k, 0); });
