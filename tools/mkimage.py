@@ -7,6 +7,7 @@
   image.bin     从 IMAGE_BASE 起的一整块内存（exe 在首选基址 0x01000000；cards.dll 重定位到 CARDS_BASE）
   imports.json  需要宿主实现的导入函数：IAT 槽地址 -> dll!名字（转译器把 call [槽] 直接生成成对宿主函数的调用）
   entries.txt   已知的函数入口：exe 入口点、cards.dll 的导出函数和 DllMain
+  layout.h      同样的布局信息，给宿主层的 C 代码用
   layout.json   各模块的基址、代码段范围、资源目录地址（宿主层和转译器都读它）
 
 为什么这样做：操作系统的装载器做的事就是“按节表把文件内容拷到内存、做重定位、填导入表”。
@@ -77,6 +78,12 @@ def main():
     open(os.path.join(out, 'image.bin'), 'wb').write(image)
     json.dump({'resolved_imports': imports}, open(os.path.join(out, 'imports.json'), 'w'), indent=1)
     json.dump(layout, open(os.path.join(out, 'layout.json'), 'w'), indent=1)
+    m = layout['modules']
+    open(os.path.join(out, 'layout.h'), 'w').write(
+        '// 由 tools/mkimage.py 生成：客体内存映像的布局\n'
+        '#define FC_IMAGE_BASE 0x%xu\n#define FC_IMAGE_SIZE 0x%xu\n#define FC_EXE_ENTRY 0x%xu\n#define FC_EXE_RSRC 0x%xu\n'
+        '#define FC_CARDS_BASE 0x%xu\n#define FC_CARDS_ENTRY 0x%xu\n#define FC_CARDS_RSRC 0x%xu\n'
+        % (IMAGE_BASE, len(image), m['exe']['entry'], m['exe']['rsrc'], CARDS_BASE, m['cards']['entry'], m['cards']['rsrc']))
     open(os.path.join(out, 'entries.txt'), 'w').write(''.join('%x\n' % e for e in entries))
     print('image %d bytes, %d host imports, %d known entries' % (len(image), len(imports), len(entries)))
     print(json.dumps(layout))
