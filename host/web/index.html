@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>空当接龙</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app">
+  <!-- “窗口”：标题栏、菜单栏是 HTML；客户区是 canvas，里面的每个像素都是原程序画的 -->
+  <section id="window" aria-label="空当接龙">
+    <header id="titlebar">
+      <span id="appicon" aria-hidden="true">♠</span>
+      <span id="title">空当接龙</span>
+    </header>
+    <nav id="menubar" aria-label="游戏菜单">
+      <div id="menu"></div>
+      <div id="status" aria-live="polite"></div>
+    </nav>
+    <div id="stage">
+      <canvas id="screen" width="632" height="426" tabindex="0"></canvas>
+      <div id="loading">正在载入…</div>
+    </div>
+  </section>
+  <footer id="foot">
+    <span>Windows XP 空当接龙（freecell.exe 5.1.2600.0）的原始机器码，静态转译成 WebAssembly 后在浏览器里运行。</span>
+    <button id="aboutbtn" type="button">关于</button>
+  </footer>
+</main>
+<!-- 对话框、消息框都挂在这里（见 app.js） -->
+<div id="overlays"></div>
+<script src="app.js"></script>
+<script src="freecell.js"></script>
+</body>
+</html>

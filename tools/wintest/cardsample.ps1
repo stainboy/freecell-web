@@ -1,4 +1,4 @@
-# 在真正的 Windows 上用原版 cards.dll 画牌，把像素存成文件，供和转译版逐像素比较（见 docs/实验记录.md 实验 5）。
+﻿# 在真正的 Windows 上用原版 cards.dll 画牌，把像素存成文件，供和转译版逐像素比较（见 docs/实验记录.md 实验 5）。
 # 必须用 32 位 PowerShell 运行（cards.dll 是 32 位的）：
 #   C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe -ExecutionPolicy Bypass -File cardsample.ps1 <cards.dll 所在目录> <输出目录>
 param([string]$dllDir, [string]$outDir)

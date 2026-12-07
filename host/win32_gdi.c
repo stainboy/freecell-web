@@ -67,7 +67,18 @@ static Bitmap *target(DC *d, int *mono) {
     if (d->kind == DC_MEM) { Obj *b = obj(d->hbmp, T_BITMAP); if (b) { if (mono) *mono = b->mono; return &b->bmp; } }
     return 0;
 }
-static void touched(DC *d) { if (d->kind == DC_CLIENT) g_screen_dirty = 1; }
+// 画面节奏。原版直接画在屏幕上：拖牌动画的每一步画完立刻可见，动画有多快取决于当年机器上 GDI 的速度。
+// 我们画的是内存里的表面，整段动画会在一瞬间算完，用户只能看到最后一帧。所以这里给“画到窗口上的像素”记账：
+// 每累计 PACE_BUDGET 个像素，就把表面显示一次并让出一帧（浏览器里约 16 毫秒）——相当于模拟一台每帧能画这么多像素的机器。
+// 预算的取值见 docs/实验记录.md 实验 8。原生版的 host_pace 什么都不做。
+enum { PACE_BUDGET = 20000 };
+u64 g_client_px; u32 g_client_ops; static u32 pace_acc;
+static void touched(DC *d, int pixels) {
+    if (d->kind != DC_CLIENT) return;
+    g_screen_dirty = 1; g_client_px += (u64)pixels; g_client_ops++;
+    pace_acc += (u32)pixels;
+    if (pace_acc >= PACE_BUDGET) { pace_acc = 0; g_screen_dirty = 0; host_pace(g_screen.pix, g_screen.w, g_screen.h); }
+}
 
 IMP(gdi32, CreateCompatibleDC) { RET(1, gdi_new_dc(DC_MEM)); }
 IMP(gdi32, CreateICW) { RET(4, gdi_new_dc(DC_INFO)); }
@@ -237,7 +248,7 @@ static void blt(DC *d, int dx, int dy, int dw, int dh, DC *s, int sx, int sy, in
             }
         }
     }
-    touched(d);
+    touched(d, dw * dh);
 }
 IMP(gdi32, BitBlt) { blt(dc_of(ARG(0)), (int)ARG(1), (int)ARG(2), (int)ARG(3), (int)ARG(4), ARG(5) ? dc_of(ARG(5)) : 0, (int)ARG(6), (int)ARG(7), (int)ARG(3), (int)ARG(4), ARG(8)); RET(9, 1); }
 IMP(gdi32, StretchBlt) { blt(dc_of(ARG(0)), (int)ARG(1), (int)ARG(2), (int)ARG(3), (int)ARG(4), ARG(5) ? dc_of(ARG(5)) : 0, (int)ARG(6), (int)ARG(7), (int)ARG(8), (int)ARG(9), ARG(10)); RET(11, 1); }
@@ -260,7 +271,7 @@ static void put(DC *d, Bitmap *b, int mono, int x, int y, u32 color) {
 IMP(gdi32, SetPixel) {
     DC *d = dc_of(ARG(0)); int mono; Bitmap *b = target(d, &mono); u32 color = ARG(3) & 0xffffff;
     if (!b) RET(4, (u32)-1);
-    put(d, b, mono, (int)ARG(1), (int)ARG(2), color); touched(d); RET(4, color);
+    put(d, b, mono, (int)ARG(1), (int)ARG(2), color); touched(d, 1); RET(4, color);
 }
 IMP(gdi32, GetPixel) {
     DC *d = dc_of(ARG(0)); Bitmap *b = target(d, 0); int x = (int)ARG(1), y = (int)ARG(2);
@@ -277,7 +288,7 @@ IMP(gdi32, LineTo) {
             put(d, b, mono, x, y, pen->color);
             int e2 = 2 * err; if (e2 > -ay) { err -= ay; x += sx; } if (e2 < ax) { err += ax; y += sy; }
         }
-        touched(d);
+        touched(d, ax > ay ? ax : ay);
     }
     d->x = x1; d->y = y1; RET(3, 1);
 }

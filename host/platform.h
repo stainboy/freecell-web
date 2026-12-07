@@ -17,6 +17,7 @@ u32 host_unix_time(void);
 
 // ---- 画面 ----
 void host_present(const u32 *pix, int w, int h);        // 把客户区表面显示出来（像素 0x00BBGGRR，内存里字节序是 R,G,B,0）
+void host_pace(const u32 *pix, int w, int h);           // 显示并让出一帧（动画节奏，见 win32_gdi.c 的 touched）
 void host_set_title(const u16 *text);                   // 窗口标题
 void host_status_text(const u16 *text, int n);          // 菜单栏右端的状态文字
 void host_flash(int on);                                // FlashWindow：标题栏闪烁

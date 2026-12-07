@@ -1,0 +1,86 @@
+/* 页面样式。客户区（canvas）保持原版像素；窗口外框、菜单、对话框是重新设计的。 */
+:root {
+  --felt: #0b6b2d; --felt-dark: #084d21; --ink: #1c2420; --paper: #fbfaf6; --line: #d9d5c8;
+  --accent: #0b6b2d; --accent-ink: #fff; --muted: #6d756f; --danger: #b3261e;
+  --radius: 10px; --shadow: 0 18px 50px rgba(0, 0, 0, .35), 0 2px 8px rgba(0, 0, 0, .25);
+  font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: radial-gradient(1200px 700px at 50% 20%, #24523a 0%, #153325 55%, #0d2018 100%);
+  color: var(--ink); display: flex; align-items: center; justify-content: center; min-height: 100%;
+}
+#app { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 12px; }
+
+/* ---- 窗口 ---- */
+#window { background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+#titlebar {
+  display: flex; align-items: center; gap: 8px; padding: 9px 14px; font-weight: 600; font-size: 15px; letter-spacing: .02em;
+  background: linear-gradient(#fdfcf9, #f1eee4); border-bottom: 1px solid var(--line); transition: background .12s, color .12s;
+}
+#titlebar.flash { background: var(--accent); color: #fff; }      /* FlashWindow：原版是标题栏反色闪烁 */
+#titlebar.flash #appicon { background: #fff; color: var(--accent); }
+#appicon {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; background: var(--accent); color: #fff; font-size: 14px; line-height: 1;
+}
+#menubar { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: #f6f4ec; min-height: 44px; }
+#menu { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; flex: 1; }
+#menu .mi {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid transparent; border-radius: 7px; background: none;
+  font: inherit; font-size: 14px; color: var(--ink); cursor: pointer; white-space: nowrap;
+}
+#menu .mi:hover:not(:disabled) { background: #fff; border-color: var(--line); box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+#menu .mi:active:not(:disabled) { background: #ecebe2; }
+#menu .mi:focus-visible, .dlg button:focus-visible, #aboutbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#menu .mi:disabled { color: #a9ada6; cursor: default; }
+#menu .mi:disabled kbd { opacity: .5; }
+#menu kbd, .dlg kbd {
+  font: 11px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--muted); background: #fff; border: 1px solid var(--line); border-bottom-width: 2px;
+  border-radius: 4px; padding: 2px 4px;
+}
+#menu .sep { width: 1px; height: 20px; background: var(--line); margin: 0 5px; }
+#status { font-size: 13px; color: var(--muted); padding: 0 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#stage { position: relative; background: #007f00; line-height: 0; }
+#screen { display: block; outline: none; touch-action: none; }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; color: #dff3e4; font-size: 15px; line-height: 1.4; background: #007f00; }
+#foot { display: flex; align-items: center; gap: 12px; max-width: 640px; color: #a9c4b3; font-size: 12px; line-height: 1.5; }
+#aboutbtn { flex: none; font: inherit; color: #dff3e4; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .18); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+#aboutbtn:hover { background: rgba(255, 255, 255, .16); }
+
+/* ---- 对话框、消息框 ---- */
+.backdrop { position: fixed; inset: 0; background: rgba(8, 20, 14, .45); display: grid; place-items: center; z-index: 10; animation: fade .12s ease-out; }
+.dlg { background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 240px; max-width: calc(100vw - 24px); overflow: hidden; animation: pop .14s ease-out; }
+.dlg-title { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 10px 10px 16px; font-weight: 600; font-size: 14px; border-bottom: 1px solid var(--line); background: linear-gradient(#fdfcf9, #f1eee4); }
+.dlg-close { border: 0; background: none; width: 26px; height: 26px; border-radius: 6px; font-size: 16px; line-height: 1; color: var(--muted); cursor: pointer; }
+.dlg-close:hover { background: #e9e6da; color: var(--ink); }
+.dlg-body { position: relative; margin: 14px 16px 16px; font-size: 14px; }
+/* 模板里的控件按原坐标（对话框单位）绝对定位 */
+.dlg-body > * { position: absolute; margin: 0; }
+.dlg .st { white-space: pre-wrap; line-height: 16px; tab-size: 4; overflow: visible; }
+.dlg button.pb, .msg-buttons button {
+  font: inherit; font-size: 14px; border: 1px solid #c9c5b6; background: #fff; border-radius: 7px; cursor: pointer; padding: 0 12px; color: var(--ink);
+}
+.dlg button.pb:hover, .msg-buttons button:hover { background: #f3f1e8; }
+.dlg button.default, .msg-buttons button.default { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.dlg button.default:hover, .msg-buttons button.default:hover { background: #0d7d35; }
+.dlg input.ed { font: inherit; font-size: 14px; border: 1px solid #b9b5a6; border-radius: 6px; padding: 0 8px; background: #fff; text-align: center; font-variant-numeric: tabular-nums; }
+.dlg input.ed:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
+.dlg label.cb { display: flex; align-items: center; gap: 7px; cursor: pointer; white-space: nowrap; }
+.dlg label.cb input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.dlg .lb { border: 1px solid var(--line); border-radius: 6px; background: #fff; overflow: auto; white-space: pre; padding: 4px 8px; }
+/* 消息框：内容自然排版 */
+.msg-body { display: flex; gap: 14px; align-items: flex-start; padding: 18px 18px 6px; font-size: 14px; line-height: 1.6; max-width: 420px; white-space: pre-wrap; }
+.msg-icon { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 17px; }
+.msg-icon.i16 { background: var(--danger); } .msg-icon.i32 { background: #2f6fd0; } .msg-icon.i48 { background: #d99a00; } .msg-icon.i64 { background: #2f6fd0; }
+.msg-buttons { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 16px 16px; }
+.msg-buttons button { height: 32px; min-width: 76px; }
+.about-body { padding: 18px 20px 4px; font-size: 14px; line-height: 1.7; max-width: 440px; }
+.about-body h2 { margin: 0 0 2px; font-size: 18px; }
+.about-body p { margin: 6px 0; color: #3c4540; }
+.about-body .fine { font-size: 12px; color: var(--muted); }
+.ended { text-align: center; padding: 26px 30px 8px; font-size: 15px; line-height: 1.7; max-width: 460px; }
+.ended pre { text-align: left; font-size: 12px; background: #f1eee4; border-radius: 6px; padding: 8px 10px; white-space: pre-wrap; max-height: 180px; overflow: auto; }
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .backdrop, .dlg { animation: none; } }

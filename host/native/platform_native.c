@@ -8,6 +8,7 @@
 //   text:ID:内容      设置当前对话框里编辑框的文字    check:ID:0/1      设置复选框
 //   dlg:ID            点对话框里的按钮                msgbox:N          预先回答下一个消息框（1 确定 2 取消 6 是 7 否）
 //   wait:毫秒         让虚拟时间流逝（定时器会触发）  shot:名字         把画面存成 输出目录/名字.ppm
+//   stat:名字         打印并清零“画到窗口上的像素数”统计（调动画节奏用）
 //   dump:名字         把 exe 的数据段存成 输出目录/名字.bin（核对牌局用）
 // 脚本执行完程序就退出。
 #include "../win32.h"
@@ -19,6 +20,7 @@ static HostEvent pend[8]; static int npend, ipend;
 static const u32 *last_pix; static int last_w, last_h;
 static struct { u32 id; u16 text[64]; int check; } CT[32]; static int nct;
 static int answers[16], nans, ians;
+extern u64 g_client_px; extern u32 g_client_ops; static u32 npace;
 
 static void say(const char *tag, const u16 *w, int n) { char b[1024]; w2utf8(w, n, b, sizeof b); for (char *p = b; *p; p++) if (*p == '\n' || *p == '\t') *p = ' '; host_log("[%s] %s\n", tag, b); }
 static void push(u32 type, u32 a, u32 b, u32 c) { pend[npend++] = (HostEvent){type, a, b, c}; }
@@ -61,6 +63,7 @@ static int step(void) {
     else if (!strcmp(cmd, "wait")) wait_left = (int)v;
     else if (!strcmp(cmd, "shot")) save_ppm(arg);
     else if (!strcmp(cmd, "dump")) save_dump(arg);
+    else if (!strcmp(cmd, "stat")) { host_log("[stat] %s：画到窗口 %u 次、%llu 像素，让出 %u 帧\n", arg, g_client_ops, (unsigned long long)g_client_px, npace); g_client_ops = 0; g_client_px = 0; npace = 0; }
     else host_log("[native] 脚本：不认识的命令 %s\n", cmd);
     return 1;
 }
@@ -80,6 +83,7 @@ int host_wait_event(HostEvent *ev, int timeout_ms) {
 u32 host_now_ms(void) { return clock_ms; }
 u32 host_unix_time(void) { return 1000000000u; }
 void host_present(const u32 *pix, int w, int h) { last_pix = pix; last_w = w; last_h = h; }
+void host_pace(const u32 *pix, int w, int h) { last_pix = pix; last_w = w; last_h = h; npace++; }
 void host_set_title(const u16 *text) { say("title", text, -1); }
 void host_status_text(const u16 *text, int n) { say("status", text, n); }
 void host_flash(int on) { host_log("[flash] %d\n", on); }
