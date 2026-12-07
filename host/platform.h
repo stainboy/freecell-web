@@ -22,7 +22,7 @@ void host_set_title(const u16 *text);                   // 窗口标题
 void host_status_text(const u16 *text, int n);          // 菜单栏右端的状态文字
 void host_flash(int on);                                // FlashWindow：标题栏闪烁
 void host_beep(u32 type);                               // MessageBeep
-// 光标：kind 0 = 系统箭头；1 = 资源里的自定义光标（32x32 RGBA 像素 + 热点）；-1 = 隐藏
+// 光标：kind 0 = 箭头；1 = 资源里的向下箭头；2 = 沙漏；3 = 向上箭头；-1 = 隐藏。1 和 3 带 32x32 的 RGBA 像素和热点
 void host_cursor(int kind, const u8 *rgba, int hotx, int hoty);
 
 // ---- 菜单 ----
@@ -41,7 +41,7 @@ int host_dlg_get_text(u32 id, u16 *out, int cap);                     // 返回�
 void host_dlg_set_check(u32 id, int checked);
 int host_dlg_get_check(u32 id);
 void host_dlg_list_add(u32 id, const u16 *text);
-void host_dlg_focus(u32 id, int select_all);
+void host_dlg_focus(u32 id, int select_all);                        // id=0：默认焦点
 void host_dlg_end(void);
 // 消息框：阻塞到用户选择，返回 IDOK=1 IDCANCEL=2 IDYES=6 IDNO=7 等
 int host_msgbox(const u16 *text, const u16 *caption, u32 type);

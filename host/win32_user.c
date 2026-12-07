@@ -187,31 +187,42 @@ IMP(user32, TranslateAcceleratorW) {
 }
 
 // ---------------- 光标 ----------------
-// 原程序在牌可以落下的列上把光标换成资源里的向下箭头。把那个 32x32 的单色光标解码成 RGBA 交给平台（页面做成 CSS 光标）。
-enum { HCUR_ARROW = 0x50001, HCUR_CUSTOM = 0x50002 };
-static u8 cur_rgba[32 * 32 * 4]; static int cur_hx, cur_hy, cur_loaded, show_count; static u32 cur_now = HCUR_ARROW;
+// 原程序用光标提示“这里能不能放”：选中一张牌后，鼠标移到可以落牌的列上是资源里的向下箭头（DOWNARROW），
+// 移到可用的空当/回收位上是系统的向上箭头（IDC_UPARROW），自动走牌期间是沙漏（IDC_WAIT），其余是普通箭头。
+// 资源里的 32x32 单色光标在这里解码成 RGBA 交给平台（页面做成 CSS 光标）。系统的向上箭头没有现成的 CSS 对应物，
+// 用“向下箭头上下翻转”来近似（形状与 Windows 的 IDC_UPARROW 不完全相同，这是一处已知的外观差异）。
+enum { HCUR_ARROW = 0x50001, HCUR_CUSTOM = 0x50002, HCUR_WAIT = 0x50003, HCUR_UP = 0x50004 };
+static u8 cur_rgba[32 * 32 * 4], cur_flip[32 * 32 * 4]; static int cur_hx, cur_hy, cur_loaded, show_count; static u32 cur_now = HCUR_ARROW;
+static int cursor_load(u32 name, int wide) {
+    if (cur_loaded) return 1;
+    u32 g = res_find(FC_IMAGE_BASE, RT_GROUP_CURSOR, name, wide, 0); if (!g) return 0;
+    u32 p = res_find(FC_IMAGE_BASE, RT_CURSOR, R16(g + 6 + 12), 0, 0); if (!p) return 0;        // 组里第一项的资源号
+    cur_hx = (int)R16(p); cur_hy = (int)R16(p + 2); u32 bi = p + 4; int w = (int)R32(bi + 4), h = (int)R32(bi + 8) / 2;
+    if (w != 32 || h != 32 || R16(bi + 14) != 1) host_fatal("光标格式 %dx%d", w, h);
+    u32 xor_bits = bi + 40 + 8, and_bits = xor_bits + 4 * 32;          // 两张 1 位的图：异或掩码在前，与掩码在后，都是自底向上
+    for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
+        u32 row = (u32)(31 - y) * 4 + x / 8, bit = 7 - (x & 7);
+        int xo = (R8(xor_bits + row) >> bit) & 1, an = (R8(and_bits + row) >> bit) & 1; u8 *q = cur_rgba + 4 * (y * 32 + x);
+        q[0] = q[1] = q[2] = xo ? 255 : 0; q[3] = an ? (xo ? 128 : 0) : 255;           // 与=1 异或=0：透明；与=1 异或=1：反色（近似成半透明白）
+        memcpy(cur_flip + 4 * ((31 - y) * 32 + x), q, 4);
+    }
+    return cur_loaded = 1;
+}
 static void cursor_apply(void) {
     if (show_count < 0) host_cursor(-1, 0, 0, 0);
     else if (cur_now == HCUR_CUSTOM) host_cursor(1, cur_rgba, cur_hx, cur_hy);
+    else if (cur_now == HCUR_WAIT) host_cursor(2, 0, 0, 0);
+    else if (cur_now == HCUR_UP && cur_loaded) host_cursor(3, cur_flip, cur_hx, 31 - cur_hy);
     else host_cursor(0, 0, 0, 0);
 }
 IMP(user32, LoadCursorW) {
     u32 hinst = ARG(0), name = ARG(1);
-    if (!hinst) RET(2, HCUR_ARROW);                                     // 系统光标（IDC_ARROW 等）一律当箭头
-    if (!cur_loaded) {
-        u32 g = res_find(hinst, RT_GROUP_CURSOR, name, 1, 0); if (!g) RET(2, 0);
-        u32 p = res_find(hinst, RT_CURSOR, R16(g + 6 + 12), 0, 0); if (!p) RET(2, 0);   // 组里第一项的资源号
-        cur_hx = (int)R16(p); cur_hy = (int)R16(p + 2); u32 bi = p + 4; int w = (int)R32(bi + 4), h = (int)R32(bi + 8) / 2;
-        if (w != 32 || h != 32 || R16(bi + 14) != 1) host_fatal("光标格式 %dx%d", w, h);
-        u32 xor_bits = bi + 40 + 8, and_bits = xor_bits + 4 * 32;      // 两张 1 位的图：异或掩码在前，与掩码在后，都是自底向上
-        for (int y = 0; y < 32; y++) for (int x = 0; x < 32; x++) {
-            u32 row = (u32)(31 - y) * 4 + x / 8, bit = 7 - (x & 7);
-            int xo = (R8(xor_bits + row) >> bit) & 1, an = (R8(and_bits + row) >> bit) & 1; u8 *q = cur_rgba + 4 * (y * 32 + x);
-            q[0] = q[1] = q[2] = xo ? 255 : 0; q[3] = an ? (xo ? 128 : 0) : 255;       // 与=1 异或=0：透明；与=1 异或=1：反色（近似成半透明白）
-        }
-        cur_loaded = 1;
+    if (!hinst) {                                                       // 系统光标
+        static const u16 down[] = {'D', 'O', 'W', 'N', 'A', 'R', 'R', 'O', 'W', 0}; static u32 g; if (!g) { g = galloc(sizeof down); memcpy(GPTR(g), down, sizeof down); }
+        if (name == 0x7f04) { cursor_load(g, 1); RET(2, HCUR_UP); }
+        RET(2, name == 0x7f02 ? HCUR_WAIT : HCUR_ARROW);
     }
-    RET(2, HCUR_CUSTOM);
+    RET(2, cursor_load(name, 1) ? HCUR_CUSTOM : 0);
 }
 IMP(user32, SetCursor) { u32 old = cur_now; cur_now = ARG(0) ? ARG(0) : HCUR_ARROW; cursor_apply(); RET(1, old); }
 IMP(user32, ShowCursor) { show_count += ARG(0) ? 1 : -1; cursor_apply(); RET(1, show_count); }
@@ -256,7 +267,8 @@ IMP(user32, DialogBoxParamW) {
         host_dlg_control(id, cls, cstyle, x, y, w, h, text);
     }
     host_dlg_show();
-    dlg_call(c, di, WM_INITDIALOG, d->nctl ? ctl_hwnd(di, 0) : 0, ARG(4));
+    // 对话框过程对 WM_INITDIALOG 返回非零 = “焦点由系统来设”：系统把焦点给第一个可停留的控件，是编辑框就全选其内容
+    if (dlg_call(c, di, WM_INITDIALOG, d->nctl ? ctl_hwnd(di, 0) : 0, ARG(4))) host_dlg_focus(0, 1);
     while (!d->ended) {
         HostEvent ev; u32 id; int wait;
         if (timer_due(&id, &wait)) { call_wndproc(c, WM_TIMER, id, 0); continue; }   // 模态循环期间主窗口的定时器照常走

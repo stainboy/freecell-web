@@ -46,7 +46,8 @@ const FC = {
   },
   setTitle(s) { this.title = s; $('title').textContent = s; document.title = s; },
   setStatus(s) { this.status = s.trim(); $('status').textContent = this.status; },
-  flash(on) { $('titlebar').classList.toggle('flash', !!on); },
+  // FlashWindow(TRUE) 每调用一次把标题栏在“高亮/正常”之间翻转一次，FlashWindow(FALSE) 恢复正常（原程序每 400 毫秒翻一次，共 4 次）
+  flash(on) { this.flashes = (this.flashes || 0) + 1; const t = $('titlebar'); if (on) t.classList.toggle('flash'); else t.classList.remove('flash'); },
   // MessageBeep：原版唯一的“声音”。用 WebAudio 合成一声短促的提示音（不同类型音高不同）
   beep(type) {
     this.beeps = (this.beeps || 0) + 1;
@@ -59,16 +60,17 @@ const FC = {
     } catch (e) { /* 没有声音设备：忽略 */ }
   },
   cursor(kind, ptr, hx, hy) {
-    const cv = $('screen');
+    const cv = $('screen'); this.cursorUrls = this.cursorUrls || {};
     if (kind === 0) cv.style.cursor = 'default';
     else if (kind < 0) cv.style.cursor = 'none';
+    else if (kind === 2) cv.style.cursor = 'wait';
     else {
-      if (!this.cursorUrl) {                                    // 原程序资源里的 32x32 光标 -> PNG -> CSS 光标
+      if (!this.cursorUrls[kind]) {                             // 原程序资源里的 32x32 光标像素 -> PNG -> CSS 光标
         const c = document.createElement('canvas'); c.width = c.height = 32; const d = c.getContext('2d').createImageData(32, 32);
         d.data.set(Module.HEAPU8.subarray(ptr, ptr + 4096)); c.getContext('2d').putImageData(d, 0, 0);
-        this.cursorUrl = `url(${c.toDataURL()}) ${hx} ${hy}, pointer`;
+        this.cursorUrls[kind] = `url(${c.toDataURL()}) ${hx} ${hy}, pointer`;
       }
-      cv.style.cursor = this.cursorUrl;
+      cv.style.cursor = this.cursorUrls[kind];
     }
     this.cursorKind = kind;
   },
@@ -127,14 +129,14 @@ const FC = {
     } else if (cls === 0x83) e = el('div', 'lb');
     else {                                                      // 静态文字
       e = el('div', 'st', plain(text)); e.style.textAlign = ['left', 'center', 'right'][style & 3] || 'left';
-      e.style.tabSize = (32 * S / 2) + 'px';
+      e.style.tabSize = 32 * S + 'px';                             // Windows 的静态控件每 32 个对话框单位一个制表位
     }
     e.style.left = x * S + 'px'; e.style.top = y * S + 'px'; e.style.width = w * S + 'px'; e.style.height = h * S + 'px';
     e.dataset.id = id; d.body.append(e); if (!d.ctl.has(id)) d.ctl.set(id, e);
   },
   dlgShow() {
     const d = this.dlgs[this.dlgs.length - 1]; $('overlays').append(d.back);
-    (d.first || d.def || d.back.querySelector('button')).focus(); if (d.first) d.first.select();
+    this.dlgFocus(0, true);
   },
   dlgCtl(id) { const d = this.dlgs[this.dlgs.length - 1]; return d && d.ctl.get(id); },
   dlgSetText(id, s) { const e = this.dlgCtl(id); if (!e) return; if (e.tagName === 'INPUT') e.value = s; else if (e.classList.contains('cb')) e.lastChild.textContent = plain(s); else e.textContent = s; },
@@ -142,7 +144,12 @@ const FC = {
   dlgSetCheck(id, v) { const e = this.dlgCtl(id); if (e && e.firstChild.type === 'checkbox') e.firstChild.checked = !!v; },
   dlgGetCheck(id) { const e = this.dlgCtl(id); return e && e.firstChild.type === 'checkbox' && e.firstChild.checked ? 1 : 0; },
   dlgListAdd(id, s) { const e = this.dlgCtl(id); if (e) e.append(el('div', '', s)); },
-  dlgFocus(id, sel) { const e = this.dlgCtl(id); if (e) { e.focus(); if (sel && e.select) e.select(); } },
+  // id = 0：默认焦点（第一个编辑框，没有就是默认按钮）
+  dlgFocus(id, sel) {
+    const d = this.dlgs[this.dlgs.length - 1]; if (!d) return;
+    const e = id ? d.ctl.get(id) : (d.first || d.def || d.back.querySelector('button'));
+    if (e) { e.focus(); if (sel && e.select) e.select(); }
+  },
   dlgEnd() { const d = this.dlgs.pop(); if (d) d.back.remove(); $('screen').focus(); },
 
   // ---------- 消息框（MessageBox）与“关于” ----------
