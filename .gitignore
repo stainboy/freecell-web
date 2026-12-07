@@ -1,0 +1,7 @@
+# 微软的原始文件和由它们生成的东西都不进仓库
+orig/
+work/
+freecell-static/
+*.zip
+.venv/
+__pycache__/
