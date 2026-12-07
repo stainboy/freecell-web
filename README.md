@@ -70,6 +70,6 @@ uv venv .venv && uv pip install -p .venv/bin/python -r requirements.txt
 
 ## 这次任务的记录
 
-- wall 时间：WALL_TIME_PLACEHOLDER
+- wall 时间：约 67 分钟（2026-12-08 00:54 开始，02:02 左右结束，CST；含调研、编码、测试、文档、发布）
 - token 消耗：无法获得（执行任务的助手拿不到自己这次会话的 token 统计）。
 - 全程由 AI 助手（Claude）完成，没有真人试玩过；没验证到的事项见 [docs/04-验收报告.md](docs/04-验收报告.md)。
